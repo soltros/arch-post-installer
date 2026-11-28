@@ -19,7 +19,6 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-AUR_PKGBUILDS_REPO = 'https://github.com/soltros/aur_pkgbuilds.git'
 DESKTOPS = json.loads((ROOT / 'config/desktops.json').read_text())
 
 
@@ -36,7 +35,6 @@ def parse_args(argv=None):
     p.add_argument('--user', help='Existing desktop user (defaults to sudo caller)')
     p.add_argument('--no-aur', action='store_true', help='Skip third-party AUR packages (still installs pacman packages)')
     p.add_argument('--no-flatpak', action='store_true', help='Skip optional Flatpak packages')
-    p.add_argument('--pkgbuilds-dir', type=Path, help='Use an existing local aur_pkgbuilds checkout instead of cloning')
     p.add_argument('--allow-gaps', action='store_true', help='Exit zero despite documented gaps; failures still exit nonzero')
     p.add_argument('--antigravity-only', action='store_true', help='Install the official Antigravity CLI as the desktop user, without system setup')
     p.add_argument('--shell-only', action='store_true', help='Install and repair Zsh, Starship and aliases without system packages or desktop themes')
@@ -179,31 +177,6 @@ class Installer:
             self.run('makepkg', '-si', '--noconfirm', cwd=tmp_path / 'yay-bin', user=True)
         return 'yay'
 
-    def install_soltros_pkgbuilds(self):
-        pkgbuilds_dir = self.args.pkgbuilds_dir
-        if not pkgbuilds_dir:
-            local_sibling = ROOT.parent / 'aur_pkgbuilds'
-            if local_sibling.is_dir():
-                pkgbuilds_dir = local_sibling
-        temp_dir = None
-        if not pkgbuilds_dir:
-            temp_dir = tempfile.TemporaryDirectory(prefix='soltros-aur-')
-            pkgbuilds_dir = Path(temp_dir.name) / 'aur_pkgbuilds'
-            self.run('chown', f'{self.user}:{self.account.pw_gid}', temp_dir.name)
-            self.run('git', 'clone', '--depth=1', AUR_PKGBUILDS_REPO, pkgbuilds_dir, user=True)
-        try:
-            for pkg in lines('soltros-aur.txt'):
-                pkg_dir = pkgbuilds_dir / pkg
-                if not (pkg_dir / 'PKGBUILD').is_file():
-                    self.gaps[pkg] = f'Missing PKGBUILD in {pkgbuilds_dir}'
-                    continue
-                self.attempt(f'soltros PKGBUILD {pkg}', lambda d=pkg_dir: self.run(
-                    'makepkg', '-si', '--needed', '--noconfirm', cwd=d, user=True
-                ))
-        finally:
-            if temp_dir is not None:
-                temp_dir.cleanup()
-
     def antigravity(self):
         script = ROOT / 'scripts/install-antigravity.sh'
         if os.geteuid() == 0:
@@ -322,7 +295,6 @@ scrub(mounts.get('filesystems', []))
         self.run('install', '-d', '-o', self.user, '-g', self.account.pw_gid, '/data/workspace')
 
     def apps(self):
-        self.install_soltros_pkgbuilds()
         if not self.args.no_aur:
             helper = self.ensure_aur_helper()
             for pkg in lines('aur.txt'):
@@ -408,7 +380,6 @@ scrub(mounts.get('filesystems', []))
         print('Pacman (base):', ' '.join(lines('pacman.txt')))
         print(f"Pacman ({self.args.desktop}):", ' '.join(desktop['packages']))
         print('Display manager:', desktop['display_manager'])
-        print('Soltros AUR PKGBUILDs (from soltros/aur_pkgbuilds):', ' '.join(lines('soltros-aur.txt')))
         if not self.args.no_aur:
             print('Third-party AUR packages:', ' '.join(lines('aur.txt')))
         if not self.args.no_flatpak:
