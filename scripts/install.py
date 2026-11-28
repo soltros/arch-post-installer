@@ -248,6 +248,7 @@ class Installer:
         if shutil.which('ufw'):
             for rule in [('22/tcp',), ('27015/tcp',), ('27015/udp',), ('27031:27036/udp',), ('27036:27037/tcp',), ('27040/tcp',)]:
                 self.run('ufw', 'allow', *rule)
+        self.configure_ssh()
         self.write('/usr/local/lib/soltros-btrfs-scrub.py', """import json, subprocess
 result = subprocess.run(['findmnt', '--json', '-t', 'btrfs', '-o', 'UUID,TARGET'], text=True, capture_output=True)
 if result.returncode not in (0, 1):
@@ -281,6 +282,25 @@ scrub(mounts.get('filesystems', []))
         if shutil.which('grub-mkconfig') and Path('/boot/grub/grub.cfg').exists():
             self.run('grub-mkconfig', '-o', '/boot/grub/grub.cfg')
         self.run('install', '-d', '-o', self.user, '-g', self.account.pw_gid, '/data/workspace')
+
+    def configure_ssh(self):
+        """Ensure OpenSSH server host keys, drop-in config, and user ~/.ssh directory exist."""
+        if shutil.which('ssh-keygen'):
+            self.run('ssh-keygen', '-A')
+        sshd_config = Path('/etc/ssh/sshd_config')
+        include_line = 'Include /etc/ssh/sshd_config.d/*.conf'
+        if sshd_config.is_file():
+            text = sshd_config.read_text()
+            if include_line not in text.splitlines():
+                self.write(sshd_config, include_line + '\n' + text)
+        self.write('/etc/ssh/sshd_config.d/90-soltros.conf', (
+            'PermitRootLogin no\n'
+            'PubkeyAuthentication yes\n'
+            'PasswordAuthentication yes\n'
+            'X11Forwarding yes\n'
+        ))
+        ssh_dir = self.home / '.ssh'
+        self.run('install', '-d', '-m', '0700', '-o', self.user, '-g', self.account.pw_gid, ssh_dir)
 
     def apps(self):
         if not self.args.no_flatpak:
