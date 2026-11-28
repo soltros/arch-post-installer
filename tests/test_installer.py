@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 import unittest
@@ -28,11 +29,18 @@ class TestArchInstaller(unittest.TestCase):
         for pkg in install.lines('soltros-aur.txt'):
             self.assertTrue((aur_dir / pkg / 'PKGBUILD').is_file(), f'Missing PKGBUILD for {pkg}')
 
-    def test_dry_run(self):
-        res = subprocess.run([sys.executable, str(ROOT / 'scripts/install.py'), '--dry-run'], capture_output=True, text=True)
-        self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertIn('Target: Arch Linux x86_64', res.stdout)
-        self.assertIn('Soltros AUR PKGBUILDs', res.stdout)
+    def test_desktop_permutations_dry_run(self):
+        desktops = json.loads((ROOT / 'config/desktops.json').read_text())
+        self.assertEqual(set(desktops), {'plasma', 'gnome', 'hyprland', 'sway', 'cosmic'})
+        for name, cfg in desktops.items():
+            res = subprocess.run(
+                [sys.executable, str(ROOT / 'scripts/install.py'), '--desktop', name, '--dry-run'],
+                capture_output=True, text=True
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn(cfg['label'], res.stdout)
+            self.assertIn(f'Display manager: {cfg["display_manager"]}', res.stdout)
+            self.assertIn(f'Pacman ({name}):', res.stdout)
 
 
 if __name__ == '__main__':

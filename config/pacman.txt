@@ -29,7 +29,6 @@ python-packaging
 python-requests
 python-yaml
 btrfs-progs
-partitionmanager
 libreoffice-fresh
 vlc
 gimp
@@ -107,15 +106,6 @@ ttf-fira-code
 ttf-font-awesome
 ttf-jetbrains-mono
 fontconfig
-plasma-desktop
-sddm
-kpackage
-kconfig
-qt6-wayland
-qt6-webengine
-qt6-webchannel
-qt6-webview
-kirigami
 desktop-file-utils
 dconf
 rsync
@@ -127,7 +117,6 @@ amd-ucode
 linux-firmware
 cpupower
 plymouth
-kvantum
 jre-openjdk
 squashfs-tools
 zstd

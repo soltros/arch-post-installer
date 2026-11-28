@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Install desktop settings as the logged-in user, preserving existing shell config."""
+import argparse
 import datetime
 import os
 from pathlib import Path
@@ -10,7 +11,14 @@ from shell_settings import configure_shell
 from flatpak_desktop import configure_flatpak_desktop
 
 
-def install(root, home):
+def parse_args(argv=None):
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('root', nargs='?', default=str(Path(__file__).resolve().parents[1]))
+    p.add_argument('--desktop', default='plasma', choices=['plasma', 'gnome', 'hyprland', 'sway', 'cosmic'])
+    return p.parse_args(argv)
+
+
+def install(root, home, desktop='plasma'):
     if os.geteuid() == 0:
         raise RuntimeError('User settings must run without root privileges')
     configure_shell(root, home)
@@ -37,29 +45,29 @@ def install(root, home):
             b = backup / '.config' / name
             b.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(p, b)
+
     assets = root / 'assets/user'
     for source in assets.rglob('*'):
         if source.is_file():
             text = source.read_text().replace('${HOME}', str(home))
             write(home / source.relative_to(assets), text)
+
     base = home / '.local/share/ubuntu-setup'
-    kde_source = Path('/usr/share/soltros/themes/kde')
-    if kde_source.exists():
-        kde_work = home / '.cache/arch-post-installer/kde'
-        shutil.copytree(kde_source, kde_work, dirs_exist_ok=True)
-        subprocess.run(['bash', 'install.sh', '-q', '-n', '1', '13', '1', 'auto'], cwd=kde_work, check=True)
     subprocess.run(['python3', str(base / 'fresh/configure.py'), str(home), str(base / 'fresh/catppuccin-mocha.json')], check=True)
+
     service_wants = home / '.config/systemd/user/default.target.wants'
     service_wants.mkdir(parents=True, exist_ok=True)
     ydotool = service_wants / 'ydotool.service'
     if not ydotool.exists() and not ydotool.is_symlink():
         ydotool.symlink_to('/usr/lib/systemd/user/ydotool.service')
+
     gnupg = home / '.gnupg'
     gnupg.mkdir(mode=0o700, exist_ok=True)
     agent_conf = gnupg / 'gpg-agent.conf'
     agent = agent_conf.read_text() if agent_conf.exists() else ''
     if 'enable-ssh-support' not in agent.splitlines():
         write(agent_conf, agent.rstrip() + '\nenable-ssh-support\n')
+
     write(home / '.config/fontconfig/conf.d/60-soltros.conf', '''<?xml version="1.0"?>
 <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
 <fontconfig>
@@ -69,7 +77,14 @@ def install(root, home):
  <match target="pattern"><edit name="rgba" mode="assign"><const>rgb</const></edit><edit name="hintstyle" mode="assign"><const>hintslight</const></edit></match>
 </fontconfig>
 ''')
-    write(home / '.config/systemd/user/soltros-desktop.service', f'''[Unit]
+
+    if desktop == 'plasma':
+        kde_source = Path('/usr/share/soltros/themes/kde')
+        if kde_source.exists():
+            kde_work = home / '.cache/arch-post-installer/kde'
+            shutil.copytree(kde_source, kde_work, dirs_exist_ok=True)
+            subprocess.run(['bash', 'install.sh', '-q', '-n', '1', '13', '1', 'auto'], cwd=kde_work, check=True)
+        write(home / '.config/systemd/user/soltros-desktop.service', f'''[Unit]
 Description=Apply Soltros Plasma desktop settings
 After=graphical-session.target
 PartOf=graphical-session.target
@@ -79,12 +94,55 @@ ExecStart=/bin/bash "{base}/plasma-settings.sh"
 [Install]
 WantedBy=graphical-session.target
 ''')
-    applet = base / 'chatgpt-plasmoid'
-    subprocess.run(['bash', str(applet / 'install.sh')], check=True)
-    subprocess.run(['bash', str(base / 'plasma-settings.sh')], check=True)
+        applet = base / 'chatgpt-plasmoid'
+        subprocess.run(['bash', str(applet / 'install.sh')], check=True)
+        subprocess.run(['bash', str(base / 'plasma-settings.sh')], check=True)
+    elif desktop == 'gnome':
+        if shutil.which('gsettings'):
+            for key, val in [
+                ('gtk-theme', 'catppuccin-mocha-blue-standard'),
+                ('cursor-theme', 'catppuccin-mocha-dark-cursors'),
+                ('icon-theme', 'Papirus-Dark'),
+                ('color-scheme', 'prefer-dark'),
+            ]:
+                subprocess.run(['gsettings', 'set', 'org.gnome.desktop.interface', key, val], check=False)
+        if shutil.which('gnome-extensions'):
+            subprocess.run(['gnome-extensions', 'enable', 'quick-settings-tray@soltros'], check=False)
+    elif desktop == 'hyprland':
+        hypr_conf = home / '.config/hypr/hyprland.conf'
+        if not hypr_conf.exists():
+            write(hypr_conf, '''# Soltros starter Hyprland configuration
+monitor=,preferred,auto,1
+exec-once = waybar
+exec-once = mako
+exec-once = /usr/lib/polkit-kde-authentication-agent-1
+$terminal = kitty
+$menu = wofi --show drun
+bind = SUPER, Return, exec, $terminal
+bind = SUPER, D, exec, $menu
+bind = SUPER, Q, killactive,
+bind = SUPER, M, exit,
+''')
+    elif desktop == 'sway':
+        sway_conf = home / '.config/sway/config'
+        if not sway_conf.exists():
+            write(sway_conf, '''# Soltros starter Sway configuration
+set $mod Mod4
+set $term kitty
+set $menu wofi --show drun
+exec waybar
+exec mako
+exec /usr/lib/polkit-kde-authentication-agent-1
+bindsym $mod+Return exec $term
+bindsym $mod+d exec $menu
+bindsym $mod+Shift+q kill
+bindsym $mod+Shift+e exit
+''')
+
     subprocess.run(['fc-cache', '-f'], check=True)
-    print('Desktop settings installed. Backups:', backup)
+    print(f'Desktop settings ({desktop}) installed. Backups:', backup)
 
 
 if __name__ == '__main__':
-    install(Path(sys.argv[1]).resolve(), Path.home())
+    args = parse_args()
+    install(Path(args.root).resolve(), Path.home(), desktop=args.desktop)

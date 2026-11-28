@@ -1,0 +1,98 @@
+{
+  "plasma": {
+    "label": "KDE Plasma 6 (Wayland)",
+    "packages": [
+      "plasma-desktop",
+      "sddm",
+      "kpackage",
+      "kconfig",
+      "partitionmanager",
+      "kvantum",
+      "qt6-wayland",
+      "qt6-webengine",
+      "qt6-webchannel",
+      "qt6-webview",
+      "kirigami",
+      "xdg-desktop-portal-kde"
+    ],
+    "display_manager": "sddm",
+    "required_bins": ["plasmashell", "kwriteconfig6"],
+    "themes": ["gtk", "cursors", "sddm", "kde", "kvantum", "plymouth", "roboto-mono"]
+  },
+  "gnome": {
+    "label": "GNOME (Wayland)",
+    "packages": [
+      "gnome-shell",
+      "gnome-session",
+      "gnome-control-center",
+      "gnome-tweaks",
+      "gnome-terminal",
+      "nautilus",
+      "gdm",
+      "xdg-desktop-portal-gnome",
+      "qt6-wayland"
+    ],
+    "display_manager": "gdm",
+    "required_bins": ["gnome-shell"],
+    "themes": ["gtk", "cursors", "plymouth", "roboto-mono"]
+  },
+  "hyprland": {
+    "label": "Hyprland (Wayland compositor)",
+    "packages": [
+      "hyprland",
+      "hyprpaper",
+      "hyprlock",
+      "hypridle",
+      "waybar",
+      "wofi",
+      "mako",
+      "grim",
+      "slurp",
+      "sddm",
+      "polkit-kde-agent",
+      "xdg-desktop-portal-hyprland",
+      "xdg-desktop-portal-gtk",
+      "qt6-wayland"
+    ],
+    "display_manager": "sddm",
+    "required_bins": [],
+    "themes": ["gtk", "cursors", "sddm", "plymouth", "roboto-mono"]
+  },
+  "sway": {
+    "label": "Sway (Wayland compositor)",
+    "packages": [
+      "sway",
+      "swaybg",
+      "swaylock",
+      "swayidle",
+      "waybar",
+      "wofi",
+      "mako",
+      "grim",
+      "slurp",
+      "sddm",
+      "polkit-kde-agent",
+      "xdg-desktop-portal-wlr",
+      "xdg-desktop-portal-gtk",
+      "qt6-wayland"
+    ],
+    "display_manager": "sddm",
+    "required_bins": [],
+    "themes": ["gtk", "cursors", "sddm", "plymouth", "roboto-mono"]
+  },
+  "cosmic": {
+    "label": "COSMIC (Wayland)",
+    "packages": [
+      "cosmic-session",
+      "cosmic-greeter",
+      "cosmic-term",
+      "cosmic-files",
+      "cosmic-settings",
+      "xdg-desktop-portal-cosmic",
+      "qt6-wayland"
+    ],
+    "display_manager": "cosmic-greeter",
+    "required_bins": [],
+    "themes": ["gtk", "cursors", "plymouth", "roboto-mono"]
+  }
+}

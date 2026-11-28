@@ -20,6 +20,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 AUR_PKGBUILDS_REPO = 'https://github.com/soltros/aur_pkgbuilds.git'
+DESKTOPS = json.loads((ROOT / 'config/desktops.json').read_text())
 
 
 def lines(name):
@@ -29,6 +30,8 @@ def lines(name):
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--desktop', choices=sorted(DESKTOPS), default='plasma',
+                   help='Wayland desktop profile to install (default: plasma)')
     p.add_argument('--dry-run', action='store_true', help='Print plan without changing anything or using the network')
     p.add_argument('--user', help='Existing desktop user (defaults to sudo caller)')
     p.add_argument('--no-aur', action='store_true', help='Skip third-party AUR packages (still installs pacman packages)')
@@ -238,11 +241,12 @@ class Installer:
         self.run('zsh', '-ic', '[[ "$STARSHIP_SHELL" = zsh ]] && command -v starship && alias ll && alias pac-search && whence -w urb', user=True)
 
     def system(self):
+        desktop = DESKTOPS[self.args.desktop]
         pacman_conf = Path('/etc/pacman.conf')
         if pacman_conf.is_file():
             self.write(pacman_conf, enable_multilib_text(pacman_conf.read_text()))
         self.run('pacman', '-Syu', '--noconfirm')
-        self.pacman(lines('pacman.txt'))
+        self.pacman(lines('pacman.txt') + desktop['packages'])
         for group in ['input', 'uinput', 'video', 'render', 'docker', 'libvirt', 'kvm', 'vboxusers', 'gamemode']:
             self.run('groupadd', '-f', group)
             self.run('usermod', '-aG', group, self.user)
@@ -306,8 +310,9 @@ scrub(mounts.get('filesystems', []))
         self.run('systemctl', 'daemon-reload')
         self.run('systemctl', 'enable', '--now', 'soltros-btrfs-scrub.timer')
         self.run('systemctl', 'disable', '--now', 'power-profiles-daemon.service', check=False)
-        for service in ['NetworkManager', 'bluetooth', 'cups', 'sshd', 'docker', 'libvirtd', 'tailscaled', 'sddm']:
-            self.attempt(service, lambda s=service: self.run('systemctl', 'enable', *([] if s == 'sddm' else ['--now']), s))
+        dm = desktop['display_manager']
+        for service in ['NetworkManager', 'bluetooth', 'cups', 'sshd', 'docker', 'libvirtd', 'tailscaled', dm]:
+            self.attempt(service, lambda s=service: self.run('systemctl', 'enable', *([] if s == dm else ['--now']), s))
         self.attempt('performance service', lambda: self.run('systemctl', 'enable', '--now', 'soltros-performance.service'))
         self.run('modprobe', 'uinput')
         if shutil.which('mkinitcpio'):
@@ -331,8 +336,11 @@ scrub(mounts.get('filesystems', []))
                 self.run('python3', ROOT / 'scripts/flatpak_desktop.py', user=True)
 
     def themes(self):
+        allowed = set(DESKTOPS[self.args.desktop]['themes'])
         for spec in json.loads((ROOT / 'config/themes.json').read_text()):
             if spec['name'] in ['nerd-fonts', 'terminal-font', 'ohmyzsh']:
+                continue
+            if spec['name'] not in allowed:
                 continue
             self.attempt('theme ' + spec['name'], lambda item=spec: self.theme(item))
 
@@ -378,15 +386,17 @@ scrub(mounts.get('filesystems', []))
                 self.run('plymouth-set-default-theme', '-R', 'catppuccin-mocha')
 
     def user_files(self):
-        self.run('python3', ROOT / 'scripts/user-settings.py', ROOT, user=True)
-        unit = self.home / '.config/systemd/user/soltros-desktop.service'
-        self.run('systemctl', '--user', 'daemon-reload', user=True, check=False)
-        wants = self.home / '.config/systemd/user/graphical-session.target.wants'
-        self.run('mkdir', '-p', wants, user=True)
-        self.run('ln', '-sfn', '../soltros-desktop.service', wants / unit.name, user=True)
+        self.run('python3', ROOT / 'scripts/user-settings.py', str(ROOT), '--desktop', self.args.desktop, user=True)
+        if self.args.desktop == 'plasma':
+            unit = self.home / '.config/systemd/user/soltros-desktop.service'
+            self.run('systemctl', '--user', 'daemon-reload', user=True, check=False)
+            wants = self.home / '.config/systemd/user/graphical-session.target.wants'
+            self.run('mkdir', '-p', wants, user=True)
+            self.run('ln', '-sfn', '../soltros-desktop.service', wants / unit.name, user=True)
 
     def plan(self):
-        print('Target: Arch Linux x86_64; Plasma 6 desktop; AMD b450m-d3sh profile.')
+        desktop = DESKTOPS[self.args.desktop]
+        print(f"Target: Arch Linux x86_64; {desktop['label']}; AMD b450m-d3sh profile.")
         print('User:', self.user)
         if self.args.antigravity_only:
             print('Install official Antigravity CLI as', self.user, 'under', self.home / '.local/bin/agy')
@@ -395,13 +405,15 @@ scrub(mounts.get('filesystems', []))
             print('Shell packages:', ' '.join(lines('shell-pacman.txt')))
             print('Apply Zsh, Starship, history, completions, git/sudo plugins and pacman aliases only.')
             return
-        print('Pacman:', ' '.join(lines('pacman.txt')))
+        print('Pacman (base):', ' '.join(lines('pacman.txt')))
+        print(f"Pacman ({self.args.desktop}):", ' '.join(desktop['packages']))
+        print('Display manager:', desktop['display_manager'])
         print('Soltros AUR PKGBUILDs (from soltros/aur_pkgbuilds):', ' '.join(lines('soltros-aur.txt')))
         if not self.args.no_aur:
             print('Third-party AUR packages:', ' '.join(lines('aur.txt')))
         if not self.args.no_flatpak:
             print('Flatpak packages:', ' '.join(lines('flatpak.txt')))
-        print('Apply: multilib, AMD graphics, 32-bit Steam libraries, Docker/libvirt/VirtualBox, SSH, Tailscale, Bluetooth, CUPS, PipeWire, performance, locale, Zsh, fonts, Plasma widget and themes.')
+        print('Apply: multilib, AMD graphics, 32-bit Steam libraries, Docker/libvirt/VirtualBox, SSH, Tailscale, Bluetooth, CUPS, PipeWire, performance, locale, Zsh, fonts, and desktop themes.')
 
     def main(self):
         self.plan()
@@ -417,12 +429,14 @@ scrub(mounts.get('filesystems', []))
             raise RuntimeError('Only Arch Linux (or Arch-based distributions) is supported.')
         if os.uname().machine != 'x86_64':
             raise RuntimeError('This desktop hardware profile requires x86_64.')
-        if not self.args.shell_only and (not shutil.which('plasmashell') or not shutil.which('kwriteconfig6')):
-            raise RuntimeError('Install Plasma 6 first; plasmashell and kwriteconfig6 are required.')
+        if not self.args.shell_only:
+            missing_bins = [b for b in DESKTOPS[self.args.desktop]['required_bins'] if not shutil.which(b)]
+            if missing_bins:
+                raise RuntimeError(f"Desktop '{self.args.desktop}' requires: {', '.join(missing_bins)}.")
         if self.args.user_settings:
             if os.geteuid() == 0:
-                raise RuntimeError('Run --user-settings without sudo, in your Plasma session.')
-            return subprocess.call(['python3', str(ROOT / 'scripts/user-settings.py'), str(ROOT)])
+                raise RuntimeError('Run --user-settings without sudo, in your desktop session.')
+            return subprocess.call(['python3', str(ROOT / 'scripts/user-settings.py'), str(ROOT), '--desktop', self.args.desktop])
         if os.geteuid() != 0 or self.account.pw_uid == 0:
             raise RuntimeError('Run sudo bash run.sh from your desktop account, or specify --user.')
         self.cache.mkdir(parents=True, exist_ok=True)
