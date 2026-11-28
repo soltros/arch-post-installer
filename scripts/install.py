@@ -134,7 +134,7 @@ class Installer:
                    f'XDG_RUNTIME_DIR=/run/user/{self.account.pw_uid}',
                    f'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{self.account.pw_uid}/bus'] + cmd
         print('+', shlex.join(cmd), flush=True)
-        return subprocess.run(cmd, check=check, text=True, capture=capture, **kwargs)
+        return subprocess.run(cmd, check=check, text=True, capture_output=capture, **kwargs)
 
     def attempt(self, label, action):
         try:
@@ -150,7 +150,7 @@ class Installer:
         if p.exists() or p.is_symlink():
             b = self.backup / str(p).lstrip('/')
             b.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(p, b, follow_symlinks=True)
+            shutil.copy2(p, b, follow_symlinks=False)
         p.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(mode='w', dir=p.parent, delete=False) as f:
             f.write(text)

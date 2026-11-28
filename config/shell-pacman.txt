@@ -9,5 +9,6 @@ fd
 duf
 git
 nano
+curl
 fontconfig
 ttf-hack
