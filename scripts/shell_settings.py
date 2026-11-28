@@ -129,4 +129,5 @@ def configure_shell(root, home):
 
 
 if __name__ == '__main__':
-    configure_shell(Path(sys.argv[1]).resolve(), Path.home())
+    root_arg = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
+    configure_shell(root_arg, Path.home())
