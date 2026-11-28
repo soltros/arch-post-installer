@@ -29,7 +29,6 @@ bash run.sh --antigravity-only                 # Install Antigravity CLI as your
 
 ### Options
 - `--desktop <plasma|gnome|hyprland|sway|cosmic>`: Wayland desktop profile (default: `plasma`)
-- `--no-aur`: Skip third-party AUR packages in `config/aur.txt`
 - `--no-flatpak`: Skip Flatpak packages in `config/flatpak.txt`
 - `--user <name>`: Target desktop user when running with `sudo`
 
@@ -37,7 +36,6 @@ bash run.sh --antigravity-only                 # Install Antigravity CLI as your
 - [config/pacman.txt](config/pacman.txt): Shared base Arch `pacman` packages (including `multilib` 32-bit Steam/Wine libraries and build dependencies)
 - [config/desktops.json](config/desktops.json): Per-desktop Wayland packages, display managers, and theme lists
 - [config/shell-pacman.txt](config/shell-pacman.txt): Shell-only `pacman` packages
-- [config/aur.txt](config/aur.txt): Third-party AUR packages installed via `yay`/`paru`
 - [config/flatpak.txt](config/flatpak.txt): Optional Flathub Flatpaks
 
-> **Note:** Custom packages from [soltros/aur_pkgbuilds](https://github.com/soltros/aur_pkgbuilds) are managed and installed separately using `./build_all.sh` in that repository.
+> **Note:** AUR packages and custom builds from [soltros/aur_pkgbuilds](https://github.com/soltros/aur_pkgbuilds) are managed separately from this installer.

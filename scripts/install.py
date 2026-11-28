@@ -33,7 +33,6 @@ def parse_args(argv=None):
                    help='Wayland desktop profile to install (default: plasma)')
     p.add_argument('--dry-run', action='store_true', help='Print plan without changing anything or using the network')
     p.add_argument('--user', help='Existing desktop user (defaults to sudo caller)')
-    p.add_argument('--no-aur', action='store_true', help='Skip third-party AUR packages (still installs pacman packages)')
     p.add_argument('--no-flatpak', action='store_true', help='Skip optional Flatpak packages')
     p.add_argument('--allow-gaps', action='store_true', help='Exit zero despite documented gaps; failures still exit nonzero')
     p.add_argument('--antigravity-only', action='store_true', help='Install the official Antigravity CLI as the desktop user, without system setup')
@@ -166,17 +165,6 @@ class Installer:
         if available:
             self.run('pacman', '-S', '--needed', '--noconfirm', *available)
 
-    def ensure_aur_helper(self):
-        for helper in ('yay', 'paru'):
-            if shutil.which(helper):
-                return helper
-        with tempfile.TemporaryDirectory(prefix='yay-bin-') as tmp:
-            tmp_path = Path(tmp)
-            self.run('chown', f'{self.user}:{self.account.pw_gid}', tmp_path)
-            self.run('git', 'clone', '--depth=1', 'https://aur.archlinux.org/yay-bin.git', tmp_path / 'yay-bin', user=True)
-            self.run('makepkg', '-si', '--noconfirm', cwd=tmp_path / 'yay-bin', user=True)
-        return 'yay'
-
     def antigravity(self):
         script = ROOT / 'scripts/install-antigravity.sh'
         if os.geteuid() == 0:
@@ -295,10 +283,6 @@ scrub(mounts.get('filesystems', []))
         self.run('install', '-d', '-o', self.user, '-g', self.account.pw_gid, '/data/workspace')
 
     def apps(self):
-        if not self.args.no_aur:
-            helper = self.ensure_aur_helper()
-            for pkg in lines('aur.txt'):
-                self.attempt(f'AUR {pkg}', lambda p=pkg: self.run(helper, '-S', '--needed', '--noconfirm', p, user=True))
         if not self.args.no_flatpak:
             flatpaks = lines('flatpak.txt')
             if flatpaks:
@@ -380,8 +364,6 @@ scrub(mounts.get('filesystems', []))
         print('Pacman (base):', ' '.join(lines('pacman.txt')))
         print(f"Pacman ({self.args.desktop}):", ' '.join(desktop['packages']))
         print('Display manager:', desktop['display_manager'])
-        if not self.args.no_aur:
-            print('Third-party AUR packages:', ' '.join(lines('aur.txt')))
         if not self.args.no_flatpak:
             print('Flatpak packages:', ' '.join(lines('flatpak.txt')))
         print('Apply: multilib, AMD graphics, 32-bit Steam libraries, Docker/libvirt/VirtualBox, SSH, Tailscale, Bluetooth, CUPS, PipeWire, performance, locale, Zsh, fonts, and desktop themes.')

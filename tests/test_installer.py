@@ -12,7 +12,7 @@ import install  # noqa: E402
 
 class TestArchInstaller(unittest.TestCase):
     def test_config_lists_non_empty(self):
-        for name in ('pacman.txt', 'shell-pacman.txt', 'aur.txt'):
+        for name in ('pacman.txt', 'shell-pacman.txt'):
             items = install.lines(name)
             self.assertTrue(len(items) > 0, f'{name} should not be empty')
 
