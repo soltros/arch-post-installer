@@ -3,7 +3,7 @@
     "label": "KDE Plasma 6 (Wayland)",
     "packages": [
       "plasma-desktop",
-      "sddm",
+      "plasma-login-manager",
       "kpackage",
       "kconfig",
       "partitionmanager",
@@ -15,9 +15,9 @@
       "kirigami",
       "xdg-desktop-portal-kde"
     ],
-    "display_manager": "sddm",
+    "display_manager": "plasmalogin",
     "required_bins": ["plasmashell", "kwriteconfig6"],
-    "themes": ["gtk", "cursors", "sddm", "kde", "kvantum", "plymouth", "roboto-mono"]
+    "themes": ["gtk", "cursors", "kde", "kvantum", "plymouth", "roboto-mono"]
   },
   "gnome": {
     "label": "GNOME (Wayland)",

@@ -6,7 +6,7 @@ Arch Linux equivalent of `ubuntu-post-installer` for setting up an existing Arch
 
 | Profile | Desktop / Compositor | Display Manager |
 |---|---|---|
-| `plasma` (default) | KDE Plasma 6 (Wayland) | `sddm` |
+| `plasma` (default) | KDE Plasma 6 (Wayland) | `plasmalogin` (`plasma-login-manager`) |
 | `gnome` | GNOME (Wayland) | `gdm` |
 | `hyprland` | Hyprland + Waybar + Wofi + Mako | `sddm` |
 | `sway` | Sway + Waybar + Wofi + Mako | `sddm` |
