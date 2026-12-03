@@ -112,6 +112,8 @@ Scope {
                                 { key: "SUPER + E", action: "Open file manager" },
                                 { key: "SUPER + Q", action: "Close focused window" },
                                 { key: "SUPER + M", action: "Log out of Hyprland" },
+                                { key: "SUPER + L", action: "Lock screen" },
+                                { key: "SUPER + SHIFT + L", action: "Lock and suspend" },
                                 { key: "SUPER + W", action: "Change tiled window split direction" },
                                 { key: "SUPER + V", action: "Toggle floating window" },
                                 { key: "SUPER + F", action: "Toggle fullscreen" },

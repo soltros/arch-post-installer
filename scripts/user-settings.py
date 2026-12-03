@@ -50,7 +50,46 @@ def install_hyprshell(root, home, write):
             'property string tooltipText: ""',
             'property string tooltipText: ""\n    property bool framed: true'
         )
-        write(section_path, section_text)
+    tooltip_start = '    ToolTip.visible: hoverHandler.hovered && root.tooltipText.length > 0'
+    if tooltip_start in section_text:
+        start = section_text.index(tooltip_start)
+        end = section_text.index('\n}', start)
+        custom_tooltip = '''    ToolTip {
+        id: tooltip
+
+        parent: root
+        x: (root.width - width) / 2
+        y: root.height + 6
+        visible: hoverHandler.hovered && root.tooltipText.length > 0
+        text: root.tooltipText
+        delay: 500
+
+        contentItem: Item {
+            implicitWidth: Math.min(label.implicitWidth, 420) + 16
+            implicitHeight: label.implicitHeight + 12
+
+            Text {
+                id: label
+
+                anchors.centerIn: parent
+                width: Math.min(implicitWidth, 420)
+                text: tooltip.text
+                color: Theme.text
+                font.family: Theme.fontFamily
+                font.pixelSize: 12
+                wrapMode: Text.Wrap
+            }
+        }
+
+        background: Rectangle {
+            color: Theme.base
+            radius: 6
+            border.width: 1
+            border.color: Theme.surface1
+        }
+    }'''
+        section_text = section_text[:start] + custom_tooltip + section_text[end:]
+    write(section_path, section_text)
 
     shell_path = repo / 'quickshell/shell.qml'
     shell_text = shell_path.read_text()
@@ -61,8 +100,37 @@ def install_hyprshell(root, home, write):
     bar_text = bar_path.read_text()
     if 'TvModeButton {}' not in bar_text:
         bar_text = bar_text.replace('        Media {\n', '        TvModeButton {}\n\n        Media {\n')
-        write(bar_path, bar_text)
-    for name in ('KeybindsPopup.qml', 'TvMode.qml', 'TvModeButton.qml'):
+    clock_marker = '        Clock {}'
+    if clock_marker in bar_text:
+        bar_text = bar_text.replace(clock_marker, '')
+        closing = bar_text.rfind('\n}')
+        if closing < 0:
+            raise RuntimeError(f'Could not locate the end of {bar_path}')
+        bar_text = (
+            bar_text[:closing]
+            + '\n\n    Clock {\n'
+              '        barWindow: root\n'
+              '        anchors.horizontalCenter: parent.horizontalCenter\n'
+              '        anchors.verticalCenter: parent.verticalCenter\n'
+              '    }'
+            + bar_text[closing:]
+        )
+    elif 'anchors.horizontalCenter: parent.horizontalCenter' not in bar_text:
+        raise RuntimeError(f'Could not find the upstream clock slot in {bar_path}')
+    bar_text = bar_text.replace(
+        '        anchors.top: parent.top',
+        '        anchors.verticalCenter: parent.verticalCenter'
+    )
+    bar_text = bar_text.replace(
+        '    Clock {\n        anchors.horizontalCenter:',
+        '    Clock {\n        barWindow: root\n        anchors.horizontalCenter:'
+    )
+    bar_text = bar_text.replace(
+        '\n\n\n    }\n\n    Clock {',
+        '\n    }\n\n    Clock {'
+    )
+    write(bar_path, bar_text)
+    for name in ('KeybindsPopup.qml', 'TvMode.qml', 'TvModeButton.qml', 'Clock.qml'):
         write(repo / 'quickshell' / name, (root / 'assets/quickshell' / name).read_text())
 
     config_dir = home / '.config/hypr'
@@ -90,6 +158,10 @@ hl.env("GTK_THEME", "catppuccin-mocha-blue-standard")
 hl.env("XCURSOR_THEME", "catppuccin-mocha-dark-cursors")
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
+
+-- Keep the LG (DP-1) to the left of the Acer (DP-3).
+hl.monitor({ output = "DP-1", mode = "preferred", position = "0x0", scale = 1 })
+hl.monitor({ output = "DP-3", mode = "preferred", position = "auto-right", scale = 1 })
 
 hl.config({
   general = {
@@ -138,6 +210,8 @@ hl.bind(mod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mod .. " + F", hl.dsp.window.fullscreen())
 hl.bind(mod .. " + SHIFT + E", hl.dsp.exit())
 hl.bind(mod .. " + M", hl.dsp.exit())
+hl.bind(mod .. " + L", hl.dsp.exec_cmd("pidof hyprlock || hyprlock"))
+hl.bind(mod .. " + SHIFT + L", hl.dsp.exec_cmd("loginctl lock-session && systemctl suspend"))
 hl.bind(mod .. " + left", hl.dsp.focus({ direction = "left" }))
 hl.bind(mod .. " + right", hl.dsp.focus({ direction = "right" }))
 hl.bind(mod .. " + up", hl.dsp.focus({ direction = "up" }))
@@ -151,7 +225,7 @@ hl.bind(mod .. " + bracketright", hl.dsp.exec_cmd("quickshell --path '" .. dataH
 hl.bind(mod .. " + SHIFT + left", hl.dsp.exec_cmd("hyprctl dispatch movewindow mon:-1"))
 hl.bind(mod .. " + SHIFT + right", hl.dsp.exec_cmd("hyprctl dispatch movewindow mon:+1"))
 hl.bind(mod .. " + F12", hl.dsp.exec_cmd("quickshell --path '" .. dataHome .. "/hyprshell/quickshell' ipc call tvMode toggle"))
-hl.bind("Print", hl.dsp.exec_cmd("bash \"$HOME/.local/bin/soltros-region-shot\""))
+hl.bind("Print", hl.dsp.exec_cmd([[bash "$HOME/.local/bin/soltros-region-shot"]]))
 hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
 hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 hl.bind(mod .. " + ALT_L", hl.dsp.window.resize(), { mouse = true })
@@ -179,6 +253,7 @@ hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%-"
 
     write(config_dir / 'hypridle.conf', '''general {
     lock_cmd = pidof hyprlock || hyprlock
+    inhibit_sleep = 3
     before_sleep_cmd = loginctl lock-session
     after_sleep_cmd = hyprctl dispatch dpms on
 }
@@ -193,6 +268,66 @@ listener {
     on-timeout = hyprctl dispatch dpms off
     on-resume = hyprctl dispatch dpms on
 }
+''')
+
+    wallpaper = home / 'Pictures/gta_vi_wallpaper.png'
+    wallpaper_line = f'    path = {wallpaper}\n' if wallpaper.is_file() else ''
+    write(config_dir / 'hyprlock.conf', f'''general {{
+    hide_cursor = true
+}}
+
+background {{
+    monitor =
+{wallpaper_line}    color = rgb(1e1e2e)
+    blur_passes = 3
+    blur_size = 8
+    brightness = 0.72
+}}
+
+label {{
+    monitor =
+    text = $TIME
+    color = rgb(cdd6f4)
+    font_size = 72
+    font_family = Inter
+    position = 0, 130
+    halign = center
+    valign = center
+}}
+
+label {{
+    monitor =
+    text = cmd[update:60000] date +'%A, %B %d'
+    color = rgb(a6adc8)
+    font_size = 18
+    font_family = Inter
+    position = 0, 48
+    halign = center
+    valign = center
+}}
+
+input-field {{
+    monitor =
+    size = 340, 58
+    outline_thickness = 2
+    rounding = 8
+    dots_size = 0.25
+    dots_spacing = 0.2
+    dots_center = true
+    outer_color = rgb(cba6f7)
+    inner_color = rgb(313244)
+    font_color = rgb(cdd6f4)
+    check_color = rgb(a6e3a1)
+    fail_color = rgb(f38ba8)
+    capslock_color = rgb(f9e2af)
+    fade_on_empty = false
+    placeholder_text = Password
+    fail_text = $FAIL
+    font_family = Inter
+    position = 0, -78
+    halign = center
+    valign = center
+}}
 ''')
 
 
