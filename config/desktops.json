@@ -1,98 +1,43 @@
 {
-  "plasma": {
-    "label": "KDE Plasma 6 (Wayland)",
-    "packages": [
-      "plasma-desktop",
-      "plasma-login-manager",
-      "kpackage",
-      "kconfig",
-      "partitionmanager",
-      "kvantum",
-      "qt6-wayland",
-      "qt6-webengine",
-      "qt6-webchannel",
-      "qt6-webview",
-      "kirigami",
-      "xdg-desktop-portal-kde"
-    ],
-    "display_manager": "plasmalogin",
-    "required_bins": ["plasmashell", "kwriteconfig6"],
-    "themes": ["gtk", "cursors", "kde", "kvantum", "plymouth", "roboto-mono"]
-  },
-  "gnome": {
-    "label": "GNOME (Wayland)",
-    "packages": [
-      "gnome-shell",
-      "gnome-session",
-      "gnome-control-center",
-      "gnome-tweaks",
-      "gnome-terminal",
-      "nautilus",
-      "gdm",
-      "xdg-desktop-portal-gnome",
-      "qt6-wayland"
-    ],
-    "display_manager": "gdm",
-    "required_bins": ["gnome-shell"],
-    "themes": ["gtk", "cursors", "plymouth", "roboto-mono"]
-  },
   "hyprland": {
-    "label": "Hyprland (Wayland compositor)",
+    "label": "Hyprland + Quickshell (Catppuccin Mocha)",
     "packages": [
       "hyprland",
+      "quickshell",
       "hyprpaper",
+      "brightnessctl",
+      "playerctl",
       "hyprlock",
       "hypridle",
-      "waybar",
-      "wofi",
-      "mako",
-      "grim",
-      "slurp",
-      "sddm",
-      "polkit-kde-agent",
+      "kitty",
+      "fuzzel",
+      "thunar",
+      "thunar-volman",
+      "thunar-archive-plugin",
+      "tumbler",
+      "ffmpegthumbnailer",
+      "file-roller",
+      "gvfs",
+      "gvfs-smb",
+      "gvfs-nfs",
+      "gvfs-mtp",
+      "gvfs-dnssd",
+      "smbclient",
+      "nfs-utils",
+      "udisks2",
+      "xdg-utils",
       "xdg-desktop-portal-hyprland",
       "xdg-desktop-portal-gtk",
-      "qt6-wayland"
-    ],
-    "display_manager": "sddm",
-    "required_bins": [],
-    "themes": ["gtk", "cursors", "sddm", "plymouth", "roboto-mono"]
-  },
-  "sway": {
-    "label": "Sway (Wayland compositor)",
-    "packages": [
-      "sway",
-      "swaybg",
-      "swaylock",
-      "swayidle",
-      "waybar",
-      "wofi",
-      "mako",
+      "polkit-gnome",
+      "sddm",
+      "qt6-wayland",
+      "xorg-xwayland",
       "grim",
       "slurp",
-      "sddm",
-      "polkit-kde-agent",
-      "xdg-desktop-portal-wlr",
-      "xdg-desktop-portal-gtk",
-      "qt6-wayland"
+      "wl-clipboard"
     ],
     "display_manager": "sddm",
     "required_bins": [],
     "themes": ["gtk", "cursors", "sddm", "plymouth", "roboto-mono"]
-  },
-  "cosmic": {
-    "label": "COSMIC (Wayland)",
-    "packages": [
-      "cosmic-session",
-      "cosmic-greeter",
-      "cosmic-term",
-      "cosmic-files",
-      "cosmic-settings",
-      "xdg-desktop-portal-cosmic",
-      "qt6-wayland"
-    ],
-    "display_manager": "cosmic-greeter",
-    "required_bins": [],
-    "themes": ["gtk", "cursors", "plymouth", "roboto-mono"]
   }
 }

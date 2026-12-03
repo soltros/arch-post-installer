@@ -1,67 +1,48 @@
 #!/usr/bin/env python3
-"""Apply shell configuration independently of desktop/theme activation."""
+"""Apply the Kitty and Zsh user configuration independently of the desktop."""
 import datetime
 import os
-import re
 from pathlib import Path
+import re
 import shlex
 import shutil
 import sys
 
 SOURCE_LINE = 'source "$HOME/.config/soltros/zshrc"'
-
-
-class KConfigText:
-    """Edit individual plain keys while retaining KDE-specific syntax verbatim."""
-    def __init__(self, path):
-        self.lines = path.read_text().splitlines(keepends=True) if path.is_file() else []
-
-    def get(self, section, key, fallback=None):
-        current = None
-        value = fallback
-        for line in self.lines:
-            stripped = line.strip()
-            if stripped.startswith('[') and stripped.endswith(']'):
-                current = stripped
-            elif current == '[' + section + ']':
-                name, separator, content = line.rstrip('\r\n').partition('=')
-                if name.strip() == key and separator:
-                    value = content
-                elif name.strip() == key + '[$d]':
-                    value = fallback
-        return value
-
-    def set(self, section, key, value):
-        header = '[' + section + ']'
-        current = None
-        found = False
-        insertion = None
-        result = []
-        managed_key = re.compile(re.escape(key) + r'(?:\[\$[^\]]+\])*(?:=.*)?$')
-        for line in self.lines:
-            stripped = line.strip()
-            if stripped.startswith('[') and stripped.endswith(']'):
-                if current == header:
-                    insertion = len(result)
-                current = stripped
-                found = found or current == header
-            if current == header and managed_key.fullmatch(stripped):
-                continue
-            result.append(line)
-        if current == header:
-            insertion = len(result)
-        if not found:
-            if result and not result[-1].endswith('\n'):
-                result[-1] += '\n'
-            result.extend(['\n', header + '\n'])
-            insertion = len(result)
-        elif insertion and not result[insertion - 1].endswith('\n'):
-            result[insertion - 1] += '\n'
-        result.insert(insertion, key + '=' + value + '\n')
-        self.lines = result
-
-    def text(self):
-        return ''.join(self.lines)
+KITTY_START = '# BEGIN arch-post-installer Catppuccin Mocha'
+KITTY_END = '# END arch-post-installer Catppuccin Mocha'
+KITTY_THEME = '''# BEGIN arch-post-installer Catppuccin Mocha
+font_family Hack Nerd Font Mono
+font_size 11.0
+foreground #cdd6f4
+background #1e1e2e
+selection_foreground #1e1e2e
+selection_background #f5e0dc
+cursor #f5e0dc
+cursor_text_color #1e1e2e
+url_color #f5e0dc
+active_border_color #cba6f7
+inactive_border_color #585b70
+bell_border_color #f38ba8
+color0 #45475a
+color1 #f38ba8
+color2 #a6e3a1
+color3 #f9e2af
+color4 #89b4fa
+color5 #f5c2e7
+color6 #94e2d5
+color7 #bac2de
+color8 #585b70
+color9 #f38ba8
+color10 #a6e3a1
+color11 #f9e2af
+color12 #89b4fa
+color13 #f5c2e7
+color14 #94e2d5
+color15 #a6adc8
+confirm_os_window_close 0
+# END arch-post-installer Catppuccin Mocha
+'''
 
 
 def configure_shell(root, home):
@@ -82,6 +63,12 @@ def configure_shell(root, home):
         temp.write_text(content)
         temp.replace(path)
 
+    kitty_conf = home / '.config/kitty/kitty.conf'
+    kitty_text = kitty_conf.read_text() if kitty_conf.is_file() else ''
+    block_pattern = re.compile(re.escape(KITTY_START) + r'.*?' + re.escape(KITTY_END) + r'\n?', re.S)
+    kitty_text = block_pattern.sub('', kitty_text).rstrip()
+    write(kitty_conf, (kitty_text + '\n\n' if kitty_text else '') + KITTY_THEME)
+
     write(home / '.config/fontconfig/conf.d/99-soltros-terminal-icons.conf', '''<?xml version="1.0"?>
 <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
 <fontconfig>
@@ -90,25 +77,6 @@ def configure_shell(root, home):
  </match>
 </fontconfig>
 ''')
-
-    konsolerc = home / '.config/konsolerc'
-    terminal = KConfigText(konsolerc)
-    profile_name = terminal.get('Desktop Entry', 'DefaultProfile', fallback='Soltros.profile')
-    if Path(profile_name).name != profile_name or not profile_name.endswith('.profile'):
-        profile_name = 'Soltros.profile'
-    profile_path = home / '.local/share/konsole' / profile_name
-    profile = KConfigText(profile_path if profile_path.is_file() else Path('/usr/share/konsole') / profile_name)
-    if profile.get('General', 'Name') is None:
-        profile.set('General', 'Name', 'Soltros')
-    profile.set('General', 'Command', '/usr/bin/zsh')
-    profile.set('General', 'Arguments', '/usr/bin/zsh')
-    old_font = profile.get('Appearance', 'Font', fallback='monospace,11,-1,5,50,0,0,0,0,0')
-    font_parts = old_font.split(',')
-    font_parts[0] = 'Hack Nerd Font Mono'
-    profile.set('Appearance', 'Font', ','.join(font_parts))
-    write(profile_path, profile.text())
-    terminal.set('Desktop Entry', 'DefaultProfile', profile_name)
-    write(konsolerc, terminal.text())
 
     framework = Path('/usr/share/soltros/themes/ohmyzsh')
     if framework.exists() and not (home / '.oh-my-zsh').exists():
@@ -125,7 +93,7 @@ def configure_shell(root, home):
     starship = home / '.config/starship.toml'
     if not starship.exists():
         write(starship, '# Use the standard Starship prompt and modules.\nadd_newline = true\n')
-    print('Zsh configuration installed. Open a new terminal or run exec zsh. Backups:', backup)
+    print('Kitty Catppuccin Mocha and Zsh configuration installed. Backups:', backup)
 
 
 if __name__ == '__main__':

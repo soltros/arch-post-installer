@@ -1,41 +1,31 @@
 # Arch Linux Post-Installer (`b450m-d3sh`)
 
-Arch Linux equivalent of `ubuntu-post-installer` for setting up an existing Arch Linux workstation across multiple Wayland-centric desktops, including packages built from [soltros/aur_pkgbuilds](https://github.com/soltros/aur_pkgbuilds).
+Arch Linux workstation setup for the AMD `b450m-d3sh` profile. The desktop profile is Hyprland with xjeffw's Quickshell-based Hyprshell and Catppuccin Mocha. Kitty is the primary terminal. Thunar is the file manager, with GVfs backends for SMB and NFS plus removable-device support.
 
-## Supported Wayland Desktops (`--desktop`)
+The installer does not remove existing desktop packages. It installs Hyprland and the shared services and tools needed after a Plasma removal. It retains PipeWire, NetworkManager, SDDM, Qt/GTK support, and the rest of the general workstation packages. Plasma packages, KDE application metapackages, Konsole settings, and Plasma widgets are not part of this profile.
 
-| Profile | Desktop / Compositor | Display Manager |
-|---|---|---|
-| `plasma` (default) | KDE Plasma 6 (Wayland) | `plasmalogin` (`plasma-login-manager`) |
-| `gnome` | GNOME (Wayland) | `gdm` |
-| `hyprland` | Hyprland + Waybar + Wofi + Mako | `sddm` |
-| `sway` | Sway + Waybar + Wofi + Mako | `sddm` |
-| `cosmic` | COSMIC Desktop | `cosmic-greeter` |
+## Run from a TTY
 
-## Usage
+Preview the package plan, then run the installer from a TTY as your regular account:
 
-```bash
-sudo bash run.sh --desktop plasma --dry-run    # Preview KDE Plasma 6 plan (default)
-sudo bash run.sh --desktop gnome --dry-run     # Preview GNOME Wayland plan
-sudo bash run.sh --desktop hyprland --dry-run  # Preview Hyprland plan
-sudo bash run.sh --desktop sway --dry-run      # Preview Sway plan
-sudo bash run.sh --desktop cosmic --dry-run    # Preview COSMIC plan
-
-sudo bash run.sh --desktop <profile>           # Run full workstation setup
-sudo bash run.sh --shell-only                  # Configure Zsh, Starship, Nerd Fonts, and pacman aliases only
-bash run.sh --user-settings --desktop <profile> # Re-apply desktop/user settings as your normal user
-bash run.sh --antigravity-only                 # Install Antigravity CLI as your normal user
+```sh
+sudo bash run.sh --dry-run
+sudo bash run.sh --desktop hyprland
 ```
 
-### Options
-- `--desktop <plasma|gnome|hyprland|sway|cosmic>`: Wayland desktop profile (default: `plasma`)
-- `--no-flatpak`: Skip Flatpak packages in `config/flatpak.txt`
-- `--user <name>`: Target desktop user when running with `sudo`
+The script updates Arch with `pacman -Syu`, installs the selected profile, applies the Catppuccin GTK/cursor/SDDM themes, and configures the user account. SDDM is enabled for login; choose the Hyprland session there. You can also start `start-hyprland` directly from a TTY.
 
-## Package Lists
-- [config/pacman.txt](config/pacman.txt): Shared base Arch `pacman` packages (including `multilib` 32-bit Steam/Wine libraries and build dependencies)
-- [config/desktops.json](config/desktops.json): Per-desktop Wayland packages, display managers, and theme lists
-- [config/shell-pacman.txt](config/shell-pacman.txt): Shell-only `pacman` packages
-- [config/flatpak.txt](config/flatpak.txt): Optional Flathub Flatpaks
+`--user-settings` applies user configuration without root. `--shell-only` installs Kitty, Zsh, Starship, fonts, and shell aliases. AUR packages and custom PKGBUILDs are skipped by default; pass `--aur` to opt in. `--no-flatpak` and `--allow-gaps` control other optional installs. `--antigravity-only` installs only the Antigravity CLI.
 
-> **Note:** AUR packages and custom builds from [soltros/aur_pkgbuilds](https://github.com/soltros/aur_pkgbuilds) are managed separately from this installer.
+The first Hyprland login starts xjeffw/Hyprshell from `~/.local/share/hyprshell`; it provides the themed bar, workspaces, media controls, system tray, system status, notifications, and OSDs. The installer removes the upstream Niri-only `AlphaModifier` property so this Hyprland setup works with Arch's `quickshell` package.
+
+Thunar supports SMB browsing through GVfs; use a location such as `smb://server/share`. The profile also installs the GVfs NFS backend and `nfs-utils` for NFS client mounts. For NFS mounts, configure the mount in `/etc/fstab` or use `mount.nfs`.
+
+## Package lists
+
+- [config/pacman.txt](config/pacman.txt): shared workstation packages
+- [config/desktops.json](config/desktops.json): Hyprland and file-manager packages
+- [config/shell-pacman.txt](config/shell-pacman.txt): shell-only packages
+- [config/soltros-aur.txt](config/soltros-aur.txt): optional packages from `soltros/aur_pkgbuilds` (install with `--aur`)
+- [config/aur.txt](config/aur.txt): optional third-party AUR packages (install with `--aur`)
+- [config/flatpak.txt](config/flatpak.txt): optional Flathub apps

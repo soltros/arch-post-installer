@@ -20,6 +20,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 DESKTOPS = json.loads((ROOT / 'config/desktops.json').read_text())
+AUR_PKGBUILDS_REPO = 'https://github.com/soltros/aur_pkgbuilds.git'
 
 
 def lines(name):
@@ -29,11 +30,14 @@ def lines(name):
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--desktop', choices=sorted(DESKTOPS), default='plasma',
-                   help='Wayland desktop profile to install (default: plasma)')
+    p.add_argument('--desktop', choices=sorted(DESKTOPS), default='hyprland',
+                   help='Desktop profile to install (default: hyprland)')
     p.add_argument('--dry-run', action='store_true', help='Print plan without changing anything or using the network')
     p.add_argument('--user', help='Existing desktop user (defaults to sudo caller)')
+    p.add_argument('--aur', action='store_true', help='Opt in to custom and third-party AUR packages')
+    p.add_argument('--no-aur', action='store_true', help='Disable all AUR packages (kept for compatibility)')
     p.add_argument('--no-flatpak', action='store_true', help='Skip optional Flatpak packages')
+    p.add_argument('--pkgbuilds-dir', type=Path, help='Use an existing local aur_pkgbuilds checkout instead of cloning')
     p.add_argument('--allow-gaps', action='store_true', help='Exit zero despite documented gaps; failures still exit nonzero')
     p.add_argument('--antigravity-only', action='store_true', help='Install the official Antigravity CLI as the desktop user, without system setup')
     p.add_argument('--shell-only', action='store_true', help='Install and repair Zsh, Starship and aliases without system packages or desktop themes')
@@ -115,6 +119,7 @@ class Installer:
     def __init__(self, args):
         self.args = args
         self.user = args.user or os.environ.get('SUDO_USER') or pwd.getpwuid(os.getuid()).pw_name
+        self.desktop = DESKTOPS[args.desktop]
         self.account = pwd.getpwnam(self.user)
         self.home = Path(self.account.pw_dir)
         self.failures = []
@@ -128,6 +133,8 @@ class Installer:
         cmd = list(map(str, cmd))
         if user:
             cmd = ['runuser', '-u', self.user, '--', 'env', f'HOME={self.home}',
+                   f'XDG_CONFIG_HOME={self.home}/.config',
+                   f'XDG_DATA_HOME={self.home}/.local/share',
                    f'XDG_RUNTIME_DIR=/run/user/{self.account.pw_uid}',
                    f'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{self.account.pw_uid}/bus'] + cmd
         print('+', shlex.join(cmd), flush=True)
@@ -147,7 +154,7 @@ class Installer:
         if p.exists() or p.is_symlink():
             b = self.backup / str(p).lstrip('/')
             b.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(p, b, follow_symlinks=False)
+            shutil.copy2(p, b, follow_symlinks=True)
         p.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(mode='w', dir=p.parent, delete=False) as f:
             f.write(text)
@@ -164,6 +171,42 @@ class Installer:
                 available.append(package)
         if available:
             self.run('pacman', '-S', '--needed', '--noconfirm', *available)
+
+    def ensure_aur_helper(self):
+        for helper in ('yay', 'paru'):
+            if shutil.which(helper):
+                return helper
+        with tempfile.TemporaryDirectory(prefix='yay-bin-') as tmp:
+            tmp_path = Path(tmp)
+            self.run('chown', f'{self.user}:{self.account.pw_gid}', tmp_path)
+            self.run('git', 'clone', '--depth=1', 'https://aur.archlinux.org/yay-bin.git', tmp_path / 'yay-bin', user=True)
+            self.run('makepkg', '-si', '--noconfirm', cwd=tmp_path / 'yay-bin', user=True)
+        return 'yay'
+
+    def install_soltros_pkgbuilds(self):
+        pkgbuilds_dir = self.args.pkgbuilds_dir
+        if not pkgbuilds_dir:
+            local_sibling = ROOT.parent / 'aur_pkgbuilds'
+            if local_sibling.is_dir():
+                pkgbuilds_dir = local_sibling
+        temp_dir = None
+        if not pkgbuilds_dir:
+            temp_dir = tempfile.TemporaryDirectory(prefix='soltros-aur-')
+            pkgbuilds_dir = Path(temp_dir.name) / 'aur_pkgbuilds'
+            self.run('chown', f'{self.user}:{self.account.pw_gid}', temp_dir.name)
+            self.run('git', 'clone', '--depth=1', AUR_PKGBUILDS_REPO, pkgbuilds_dir, user=True)
+        try:
+            for pkg in lines('soltros-aur.txt'):
+                pkg_dir = pkgbuilds_dir / pkg
+                if not (pkg_dir / 'PKGBUILD').is_file():
+                    self.gaps[pkg] = f'Missing PKGBUILD in {pkgbuilds_dir}'
+                    continue
+                self.attempt(f'soltros PKGBUILD {pkg}', lambda d=pkg_dir: self.run(
+                    'makepkg', '-si', '--needed', '--noconfirm', cwd=d, user=True
+                ))
+        finally:
+            if temp_dir is not None:
+                temp_dir.cleanup()
 
     def antigravity(self):
         script = ROOT / 'scripts/install-antigravity.sh'
@@ -183,10 +226,10 @@ class Installer:
         actual = pwd.getpwnam(self.user).pw_shell
         if os.path.realpath(actual) != os.path.realpath(desired):
             raise RuntimeError(f'Login shell for {self.user} is still {actual}; expected {desired}.')
-        print(f'Default login shell verified for {self.user}: {actual}. Log out of Plasma and back in to refresh SHELL.')
+        print(f'Default login shell verified for {self.user}: {actual}. Log out and back in to refresh SHELL.')
 
     def shell(self):
-        self.run('pacman', '-Sy', '--noconfirm')
+        self.run('pacman', '-Syu', '--noconfirm')
         self.pacman(lines('shell-pacman.txt'))
         self.set_default_shell()
         self.run('starship', '--version')
@@ -202,12 +245,11 @@ class Installer:
         self.run('zsh', '-ic', '[[ "$STARSHIP_SHELL" = zsh ]] && command -v starship && alias ll && alias pac-search && whence -w urb', user=True)
 
     def system(self):
-        desktop = DESKTOPS[self.args.desktop]
         pacman_conf = Path('/etc/pacman.conf')
         if pacman_conf.is_file():
             self.write(pacman_conf, enable_multilib_text(pacman_conf.read_text()))
         self.run('pacman', '-Syu', '--noconfirm')
-        self.pacman(lines('pacman.txt') + desktop['packages'])
+        self.pacman(lines('pacman.txt') + self.desktop['packages'])
         for group in ['input', 'uinput', 'video', 'render', 'docker', 'libvirt', 'kvm', 'vboxusers', 'gamemode']:
             self.run('groupadd', '-f', group)
             self.run('usermod', '-aG', group, self.user)
@@ -248,7 +290,6 @@ class Installer:
         if shutil.which('ufw'):
             for rule in [('22/tcp',), ('27015/tcp',), ('27015/udp',), ('27031:27036/udp',), ('27036:27037/tcp',), ('27040/tcp',)]:
                 self.run('ufw', 'allow', *rule)
-        self.configure_ssh()
         self.write('/usr/local/lib/soltros-btrfs-scrub.py', """import json, subprocess
 result = subprocess.run(['findmnt', '--json', '-t', 'btrfs', '-o', 'UUID,TARGET'], text=True, capture_output=True)
 if result.returncode not in (0, 1):
@@ -272,7 +313,7 @@ scrub(mounts.get('filesystems', []))
         self.run('systemctl', 'daemon-reload')
         self.run('systemctl', 'enable', '--now', 'soltros-btrfs-scrub.timer')
         self.run('systemctl', 'disable', '--now', 'power-profiles-daemon.service', check=False)
-        dm = desktop['display_manager']
+        dm = self.desktop['display_manager']
         for service in ['NetworkManager', 'bluetooth', 'cups', 'sshd', 'docker', 'libvirtd', 'tailscaled', dm]:
             self.attempt(service, lambda s=service: self.run('systemctl', 'enable', *([] if s == dm else ['--now']), s))
         self.attempt('performance service', lambda: self.run('systemctl', 'enable', '--now', 'soltros-performance.service'))
@@ -283,36 +324,21 @@ scrub(mounts.get('filesystems', []))
             self.run('grub-mkconfig', '-o', '/boot/grub/grub.cfg')
         self.run('install', '-d', '-o', self.user, '-g', self.account.pw_gid, '/data/workspace')
 
-    def configure_ssh(self):
-        """Ensure OpenSSH server host keys, drop-in config, and user ~/.ssh directory exist."""
-        if shutil.which('ssh-keygen'):
-            self.run('ssh-keygen', '-A')
-        sshd_config = Path('/etc/ssh/sshd_config')
-        include_line = 'Include /etc/ssh/sshd_config.d/*.conf'
-        if sshd_config.is_file():
-            text = sshd_config.read_text()
-            if include_line not in text.splitlines():
-                self.write(sshd_config, include_line + '\n' + text)
-        self.write('/etc/ssh/sshd_config.d/90-soltros.conf', (
-            'PermitRootLogin no\n'
-            'PubkeyAuthentication yes\n'
-            'PasswordAuthentication yes\n'
-            'X11Forwarding yes\n'
-        ))
-        ssh_dir = self.home / '.ssh'
-        self.run('install', '-d', '-m', '0700', '-o', self.user, '-g', self.account.pw_gid, ssh_dir)
-
     def apps(self):
+        if self.args.aur and not self.args.no_aur:
+            self.install_soltros_pkgbuilds()
+            helper = self.ensure_aur_helper()
+            for pkg in lines('aur.txt'):
+                self.attempt(f'AUR {pkg}', lambda p=pkg: self.run(helper, '-S', '--needed', '--noconfirm', p, user=True))
         if not self.args.no_flatpak:
             flatpaks = lines('flatpak.txt')
             if flatpaks:
                 self.run('flatpak', 'remote-add', '--system', '--if-not-exists', 'flathub', 'https://dl.flathub.org/repo/flathub.flatpakrepo')
                 for app in flatpaks:
                     self.attempt(f'Flatpak {app}', lambda a=app: self.run('flatpak', 'install', '--system', '-y', '--noninteractive', 'flathub', a))
-                self.run('python3', ROOT / 'scripts/flatpak_desktop.py', user=True)
 
     def themes(self):
-        allowed = set(DESKTOPS[self.args.desktop]['themes'])
+        allowed = set(self.desktop['themes'])
         for spec in json.loads((ROOT / 'config/themes.json').read_text()):
             if spec['name'] in ['nerd-fonts', 'terminal-font', 'ohmyzsh']:
                 continue
@@ -346,15 +372,13 @@ scrub(mounts.get('filesystems', []))
                 'sddm': '/usr/share/sddm/themes/catppuccin-mocha-blue',
                 'nerd-fonts': '/usr/local/share/fonts/soltros-symbols',
                 'terminal-font': '/usr/local/share/fonts/soltros-terminal',
-                'kde': '/usr/share/soltros/themes/kde',
                 'ohmyzsh': '/usr/share/soltros/themes/ohmyzsh',
-                'kvantum': '/usr/share/Kvantum/catppuccin-mocha-blue',
                 'plymouth': '/usr/share/plymouth/themes/catppuccin-mocha',
             }
             if name in ['nerd-fonts', 'terminal-font']:
                 source = unpack
-            if name in ['kvantum', 'plymouth']:
-                source /= 'themes/catppuccin-mocha' + ('-blue' if name == 'kvantum' else '')
+            if name == 'plymouth':
+                source /= 'themes/catppuccin-mocha'
             merge_resource_tree(source, targets[name])
             if name == 'sddm':
                 self.write('/etc/sddm.conf.d/90-soltros.conf', '[Theme]\nCurrent=catppuccin-mocha-blue\n[General]\nDisplayServer=wayland\n')
@@ -362,17 +386,10 @@ scrub(mounts.get('filesystems', []))
                 self.run('plymouth-set-default-theme', '-R', 'catppuccin-mocha')
 
     def user_files(self):
-        self.run('python3', ROOT / 'scripts/user-settings.py', str(ROOT), '--desktop', self.args.desktop, user=True)
-        if self.args.desktop == 'plasma':
-            unit = self.home / '.config/systemd/user/soltros-desktop.service'
-            self.run('systemctl', '--user', 'daemon-reload', user=True, check=False)
-            wants = self.home / '.config/systemd/user/graphical-session.target.wants'
-            self.run('mkdir', '-p', wants, user=True)
-            self.run('ln', '-sfn', '../soltros-desktop.service', wants / unit.name, user=True)
+        self.run('python3', ROOT / 'scripts/user-settings.py', ROOT, user=True)
 
     def plan(self):
-        desktop = DESKTOPS[self.args.desktop]
-        print(f"Target: Arch Linux x86_64; {desktop['label']}; AMD b450m-d3sh profile.")
+        print(f"Target: Arch Linux x86_64; {self.desktop['label']}; AMD b450m-d3sh profile.")
         print('User:', self.user)
         if self.args.antigravity_only:
             print('Install official Antigravity CLI as', self.user, 'under', self.home / '.local/bin/agy')
@@ -382,11 +399,16 @@ scrub(mounts.get('filesystems', []))
             print('Apply Zsh, Starship, history, completions, git/sudo plugins and pacman aliases only.')
             return
         print('Pacman (base):', ' '.join(lines('pacman.txt')))
-        print(f"Pacman ({self.args.desktop}):", ' '.join(desktop['packages']))
-        print('Display manager:', desktop['display_manager'])
+        print(f"Pacman ({self.args.desktop}):", ' '.join(self.desktop['packages']))
+        print('Display manager:', self.desktop['display_manager'])
+        if self.args.aur and not self.args.no_aur:
+            print('Soltros AUR PKGBUILDs (from soltros/aur_pkgbuilds):', ' '.join(lines('soltros-aur.txt')))
+            print('Third-party AUR packages:', ' '.join(lines('aur.txt')))
+        else:
+            print('AUR packages: skipped (pass --aur to opt in).')
         if not self.args.no_flatpak:
             print('Flatpak packages:', ' '.join(lines('flatpak.txt')))
-        print('Apply: multilib, AMD graphics, 32-bit Steam libraries, Docker/libvirt/VirtualBox, SSH, Tailscale, Bluetooth, CUPS, PipeWire, performance, locale, Zsh, fonts, and desktop themes.')
+        print('Apply: multilib, AMD graphics, Hyprland and Quickshell, Kitty, Thunar with SMB/NFS GVfs backends, Docker/libvirt/VirtualBox, SSH, Tailscale, Bluetooth, CUPS, PipeWire, performance, locale, Zsh, fonts, and Catppuccin Mocha themes.')
 
     def main(self):
         self.plan()
@@ -402,14 +424,10 @@ scrub(mounts.get('filesystems', []))
             raise RuntimeError('Only Arch Linux (or Arch-based distributions) is supported.')
         if os.uname().machine != 'x86_64':
             raise RuntimeError('This desktop hardware profile requires x86_64.')
-        if not self.args.shell_only:
-            missing_bins = [b for b in DESKTOPS[self.args.desktop]['required_bins'] if not shutil.which(b)]
-            if missing_bins:
-                raise RuntimeError(f"Desktop '{self.args.desktop}' requires: {', '.join(missing_bins)}.")
         if self.args.user_settings:
             if os.geteuid() == 0:
-                raise RuntimeError('Run --user-settings without sudo, in your desktop session.')
-            return subprocess.call(['python3', str(ROOT / 'scripts/user-settings.py'), str(ROOT), '--desktop', self.args.desktop])
+                raise RuntimeError('Run --user-settings without sudo, as your desktop user.')
+            return subprocess.call(['python3', str(ROOT / 'scripts/user-settings.py'), str(ROOT)])
         if os.geteuid() != 0 or self.account.pw_uid == 0:
             raise RuntimeError('Run sudo bash run.sh from your desktop account, or specify --user.')
         self.cache.mkdir(parents=True, exist_ok=True)

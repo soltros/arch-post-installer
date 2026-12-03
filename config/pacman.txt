@@ -1,5 +1,4 @@
 base-devel
-alacritty
 eza
 bat
 ripgrep
@@ -29,6 +28,7 @@ python-packaging
 python-requests
 python-yaml
 btrfs-progs
+gparted
 libreoffice-fresh
 vlc
 gimp
@@ -54,7 +54,6 @@ lxrandr
 virt-manager
 github-cli
 lazygit
-kitty
 clinfo
 steam
 gamemode
@@ -106,6 +105,9 @@ ttf-fira-code
 ttf-font-awesome
 ttf-jetbrains-mono
 fontconfig
+qt6-webengine
+qt6-webchannel
+qt6-webview
 desktop-file-utils
 dconf
 rsync

@@ -24,18 +24,6 @@
     "format": "tar"
   },
   {
-    "name": "kde",
-    "url": "https://codeload.github.com/catppuccin/kde/tar.gz/6606b5179cfc1e9ba5c3b6b70e15c468e2dddca2",
-    "sha256": "79ff6736afef26eb49a978392174801f2a6d28c7e328ac79499e10da8a55f1b9",
-    "format": "tar"
-  },
-  {
-    "name": "kvantum",
-    "url": "https://codeload.github.com/catppuccin/kvantum/tar.gz/71105d224fef95dd023691303477ce3eea487457",
-    "sha256": "f2bd573f8d7500c65fd69e1629b3bcf3eba3468124b81f1d12d54b2f5dda1a0c",
-    "format": "tar"
-  },
-  {
     "name": "plymouth",
     "url": "https://codeload.github.com/catppuccin/plymouth/tar.gz/198eba2071d80e4a23b8f51a5859e8f4acf8de6c",
     "sha256": "91f87e75c5cf505b02276c8163f8046bb4bede634dcb7b23da1c4d25190407c2",
