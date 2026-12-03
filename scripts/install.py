@@ -364,8 +364,17 @@ scrub(mounts.get('filesystems', []))
                 safe_unzip(path, unpack)
             else:
                 safe_extract(path, unpack)
-            source = next((p for p in unpack.iterdir() if p.is_dir()), unpack)
             name = spec['name']
+            candidates = sorted(p for p in unpack.iterdir() if p.is_dir())
+            if name == 'gtk':
+                # Catppuccin publishes default, hdpi, and xhdpi variants in
+                # one archive. The high-DPI variants contain only xfwm4;
+                # choose the actual GTK theme tree for GTK applications.
+                source = next((p for p in candidates if (p / 'gtk-3.0').is_dir()), None)
+                if source is None:
+                    raise RuntimeError('Catppuccin archive has no GTK 3 theme directory')
+            else:
+                source = candidates[0] if candidates else unpack
             targets = {
                 'gtk': '/usr/share/themes/catppuccin-mocha-blue-standard',
                 'cursors': '/usr/share/icons/catppuccin-mocha-dark-cursors',

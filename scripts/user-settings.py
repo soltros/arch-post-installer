@@ -20,8 +20,15 @@ def install_hyprshell(root, home, write):
         ], check=True)
     shell_tweaks = {
         'CardPanel.qml': [('AlphaModifier.opacity:', None), ('radius: 0', 'radius: 12')],
-        'BarSection.qml': [('radius: 0', 'radius: height / 2')],
-        'Workspaces.qml': [('radius: 5', 'radius: 4'), ('radius: 0', 'radius: 4')],
+        'BarSection.qml': [
+            ('radius: 0', 'radius: height / 2'),
+            ('color: Theme.sectionBackground', 'color: root.framed ? Theme.sectionBackground : "transparent"'),
+            ('border.width: 1', 'border.width: root.framed ? 1 : 0'),
+        ],
+        'Workspaces.qml': [
+            ('radius: 5', 'radius: 4'), ('radius: 0', 'radius: 4'),
+            ('horizontalPadding: 3', 'horizontalPadding: 0\n            framed: false'),
+        ],
         'Tray.qml': [('radius: 0', 'radius: 5')],
     }
     for filename, replacements in shell_tweaks.items():
@@ -35,6 +42,15 @@ def install_hyprshell(root, home, write):
             else:
                 text = text.replace(old, new)
         write(path, text)
+
+    section_path = repo / 'quickshell/BarSection.qml'
+    section_text = section_path.read_text()
+    if 'property bool framed: true' not in section_text:
+        section_text = section_text.replace(
+            'property string tooltipText: ""',
+            'property string tooltipText: ""\n    property bool framed: true'
+        )
+        write(section_path, section_text)
 
     shell_path = repo / 'quickshell/shell.qml'
     shell_text = shell_path.read_text()
@@ -142,12 +158,18 @@ hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%-"
     write(module_path, theme)
 
     main_config = config_dir / 'hyprland.lua'
+    bootstrap = '-- Hyprland Lua config; desktop settings are in soltros.lua.\nrequire("soltros")\n'
     if main_config.is_file():
         current = main_config.read_text()
-        if 'require("soltros")' not in current and "require('soltros')" not in current:
+        has_module = 'require("soltros")' in current or "require('soltros')" in current
+        if has_module and any(marker in current for marker in ('hl.bind(', 'hl.on(', 'hl.config(')):
+            # The managed settings live in soltros.lua. Keeping another copy
+            # in the entrypoint registers every bind and autostart twice.
+            write(main_config, bootstrap)
+        elif not has_module:
             write(main_config, current.rstrip() + '\n\nrequire("soltros")\n')
     else:
-        write(main_config, '-- Hyprland Lua config; desktop settings are in soltros.lua.\nrequire("soltros")\n')
+        write(main_config, bootstrap)
 
     write(config_dir / 'hypridle.conf', '''general {
     lock_cmd = pidof hyprlock || hyprlock
@@ -214,6 +236,20 @@ gtk-font-name=Inter 9
 gtk-cursor-theme-name=catppuccin-mocha-dark-cursors
 gtk-cursor-theme-size=24
 gtk-application-prefer-dark-theme=1
+''')
+    thunar_config = home / '.config/xfce4/xfconf/xfce-perchannel-xml/thunar.xml'
+    if thunar_config.is_file():
+        thunar_text = thunar_config.read_text()
+        thunar_text = thunar_text.replace(
+            '<property name="last-window-maximized" type="bool" value="true"/>',
+            '<property name="last-window-maximized" type="bool" value="false"/>'
+        )
+        write(thunar_config, thunar_text)
+    else:
+        write(thunar_config, '''<?xml version="1.0" encoding="UTF-8"?>
+<channel name="thunar" version="1.0">
+  <property name="last-window-maximized" type="bool" value="false"/>
+</channel>
 ''')
     for version in ('qt5ct', 'qt6ct'):
         write(home / f'.config/{version}/{version}.conf', '''[Appearance]
