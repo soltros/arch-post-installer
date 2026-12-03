@@ -19,10 +19,10 @@ def install_hyprshell(root, home, write):
             'git', 'clone', '--depth=1', 'https://github.com/xjeffw/hyprshell.git', str(repo)
         ], check=True)
     shell_tweaks = {
-        'CardPanel.qml': [('AlphaModifier.opacity:', None), ('radius: 12', 'radius: 0')],
-        'BarSection.qml': [('radius: height / 2', 'radius: 0')],
-        'Workspaces.qml': [('radius: 5', 'radius: 0')],
-        'Tray.qml': [('radius: 5', 'radius: 0')],
+        'CardPanel.qml': [('AlphaModifier.opacity:', None), ('radius: 0', 'radius: 12')],
+        'BarSection.qml': [('radius: 0', 'radius: height / 2')],
+        'Workspaces.qml': [('radius: 5', 'radius: 4'), ('radius: 0', 'radius: 4')],
+        'Tray.qml': [('radius: 0', 'radius: 5')],
     }
     for filename, replacements in shell_tweaks.items():
         path = repo / 'quickshell' / filename
@@ -130,6 +130,7 @@ hl.bind(mod .. " + bracketright", hl.dsp.exec_cmd("quickshell --path '" .. dataH
 hl.bind(mod .. " + SHIFT + left", hl.dsp.exec_cmd("hyprctl dispatch movewindow mon:-1"))
 hl.bind(mod .. " + SHIFT + right", hl.dsp.exec_cmd("hyprctl dispatch movewindow mon:+1"))
 hl.bind(mod .. " + F12", hl.dsp.exec_cmd("quickshell --path '" .. dataHome .. "/hyprshell/quickshell' ipc call tvMode toggle"))
+hl.bind("Print", hl.dsp.exec_cmd("bash \"$HOME/.local/bin/soltros-region-shot\""))
 hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
 hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })

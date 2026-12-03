@@ -118,6 +118,7 @@ Scope {
                                 { key: "SUPER + SHIFT + 1…0", action: "Move window to workspace" },
                                 { key: "SUPER + SHIFT + ← / →", action: "Move window to other monitor" },
                                 { key: "SUPER + F12", action: "Toggle TV mode + Steam Big Picture" },
+                                { key: "PRINT SCREEN", action: "Select, annotate, and save a region" },
                                 { key: "SUPER + ]", action: "Show or hide this help" },
                                 { key: "SUPER + DRAG", action: "Move window with mouse" },
                                 { key: "SUPER + RIGHT DRAG", action: "Resize window with mouse" },
