@@ -114,6 +114,9 @@ hl.config({
   input = { kb_layout = "us", follow_mouse = 1, sensitivity = 0, touchpad = { natural_scroll = true } },
 })
 
+-- Kitty should always join the tiling layout when launched.
+hl.window_rule({ match = { class = "^kitty$" }, tile = true })
+
 hl.on("hyprland.start", function()
   hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_DATA_DIRS")
   hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_DATA_DIRS")
@@ -276,6 +279,7 @@ theme=catppuccin-mocha-blue
     write(home / '.config/fuzzel/fuzzel.ini', '''[main]
 font=Hack Nerd Font Mono:size=11
 terminal=kitty -e
+icon-theme=Papirus-Dark
 prompt="❯  "
 layer=overlay
 
