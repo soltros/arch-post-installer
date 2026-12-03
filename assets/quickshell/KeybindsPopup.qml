@@ -111,6 +111,7 @@ Scope {
                                 { key: "SUPER + SPACE", action: "Open app launcher" },
                                 { key: "SUPER + E", action: "Open file manager" },
                                 { key: "SUPER + Q", action: "Close focused window" },
+                                { key: "SUPER + W", action: "Change tiled window split direction" },
                                 { key: "SUPER + V", action: "Toggle floating window" },
                                 { key: "SUPER + F", action: "Toggle fullscreen" },
                                 { key: "SUPER + ARROWS", action: "Focus window by direction" },
@@ -122,6 +123,7 @@ Scope {
                                 { key: "SUPER + ]", action: "Show or hide this help" },
                                 { key: "SUPER + DRAG", action: "Move window with mouse" },
                                 { key: "SUPER + RIGHT DRAG", action: "Resize window with mouse" },
+                                { key: "SUPER + ALT + LEFT DRAG", action: "Resize window (trackpad-friendly)" },
                                 { key: "VOLUME KEYS", action: "Change volume or mute" },
                                 { key: "BRIGHTNESS KEYS", action: "Change display brightness" }
                             ]
