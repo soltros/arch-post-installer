@@ -108,6 +108,11 @@ fontconfig
 qt6-webengine
 qt6-webchannel
 qt6-webview
+qt5ct
+qt6ct
+kvantum
+kvantum-qt5
+xsettingsd
 desktop-file-utils
 dconf
 rsync

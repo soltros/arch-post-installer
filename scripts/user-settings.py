@@ -18,15 +18,23 @@ def install_hyprshell(root, home, write):
         subprocess.run([
             'git', 'clone', '--depth=1', 'https://github.com/xjeffw/hyprshell.git', str(repo)
         ], check=True)
-    card_panel = repo / 'quickshell/CardPanel.qml'
-    if not card_panel.is_file():
-        raise RuntimeError(f'Hyprshell checkout is missing {card_panel}')
-    panel_text = card_panel.read_text()
-    # The AlphaModifier fork only provides a Niri popup fade. Hyprland uses
-    # Quickshell's standard Arch package and doesn't need that Niri-only type.
-    panel_text = '\n'.join(line for line in panel_text.splitlines()
-                            if 'AlphaModifier.opacity:' not in line) + '\n'
-    write(card_panel, panel_text)
+    shell_tweaks = {
+        'CardPanel.qml': [('AlphaModifier.opacity:', None), ('radius: 12', 'radius: 0')],
+        'BarSection.qml': [('radius: height / 2', 'radius: 0')],
+        'Workspaces.qml': [('radius: 5', 'radius: 0')],
+        'Tray.qml': [('radius: 5', 'radius: 0')],
+    }
+    for filename, replacements in shell_tweaks.items():
+        path = repo / 'quickshell' / filename
+        if not path.is_file():
+            raise RuntimeError(f'Hyprshell checkout is missing {path}')
+        text = path.read_text()
+        for old, new in replacements:
+            if new is None:
+                text = '\n'.join(line for line in text.splitlines() if old not in line) + '\n'
+            else:
+                text = text.replace(old, new)
+        write(path, text)
 
     shell_path = repo / 'quickshell/shell.qml'
     shell_text = shell_path.read_text()
@@ -60,6 +68,9 @@ hl.env("XDG_DATA_DIRS", table.concat(dirs, ":"))
 hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
 hl.env("XDG_SESSION_TYPE", "wayland")
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
+hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
+hl.env("QT_STYLE_OVERRIDE", "kvantum")
+hl.env("GTK_THEME", "catppuccin-mocha-blue-standard")
 hl.env("XCURSOR_THEME", "catppuccin-mocha-dark-cursors")
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
@@ -75,7 +86,7 @@ hl.config({
     layout = "dwindle",
   },
   decoration = {
-    rounding = 10,
+    rounding = 0,
     active_opacity = 1.0,
     inactive_opacity = 0.96,
     shadow = { enabled = true, range = 8, render_power = 3, color = "rgba(11111bee)" },
@@ -90,6 +101,7 @@ hl.config({
 hl.on("hyprland.start", function()
   hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_DATA_DIRS")
   hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_DATA_DIRS")
+  hl.exec_cmd("xsettingsd")
   local quickshellPath = dataHome .. "/hyprshell/quickshell"
   hl.exec_cmd("HYPRSHELL_THEME=mocha quickshell --path '" .. quickshellPath .. "'")
   hl.exec_cmd("hyprpaper")
@@ -202,6 +214,28 @@ gtk-cursor-theme-name=catppuccin-mocha-dark-cursors
 gtk-cursor-theme-size=24
 gtk-application-prefer-dark-theme=1
 ''')
+    for version in ('qt5ct', 'qt6ct'):
+        write(home / f'.config/{version}/{version}.conf', '''[Appearance]
+custom_palette=false
+icon_theme=Papirus-Dark
+standard_dialogs=xdgdesktopportal
+style=kvantum
+''')
+    write(home / '.config/Kvantum/kvantum.kvconfig', '''[General]
+theme=catppuccin-mocha-blue
+''')
+    kdeglobals = home / '.config/kdeglobals'
+    if kdeglobals.is_file():
+        current = kdeglobals.read_text()
+        current = current.replace('widgetStyle=Union', 'widgetStyle=kvantum')
+        if current != kdeglobals.read_text():
+            write(kdeglobals, current)
+    for schema, key, value in (
+        ('org.gnome.desktop.interface', 'gtk-theme', 'catppuccin-mocha-blue-standard'),
+        ('org.gnome.desktop.interface', 'icon-theme', 'Papirus-Dark'),
+        ('org.gnome.desktop.interface', 'color-scheme', 'prefer-dark'),
+    ):
+        subprocess.run(['gsettings', 'set', schema, key, value], check=False)
     write(home / '.config/fuzzel/fuzzel.ini', '''[main]
 font=Hack Nerd Font Mono:size=11
 terminal=kitty -e
