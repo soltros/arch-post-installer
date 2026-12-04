@@ -25,10 +25,6 @@ def install_hyprshell(root, home, write):
             ('color: Theme.sectionBackground', 'color: root.framed ? Theme.sectionBackground : "transparent"'),
             ('border.width: 1', 'border.width: root.framed ? 1 : 0'),
         ],
-        'Workspaces.qml': [
-            ('radius: 5', 'radius: 4'), ('radius: 0', 'radius: 4'),
-            ('horizontalPadding: 3', 'horizontalPadding: 0\n            framed: false'),
-        ],
         'Tray.qml': [('radius: 0', 'radius: 5')],
     }
     for filename, replacements in shell_tweaks.items():
@@ -100,6 +96,13 @@ def install_hyprshell(root, home, write):
     bar_text = bar_path.read_text()
     if 'TvModeButton {}' not in bar_text:
         bar_text = bar_text.replace('        Media {\n', '        TvModeButton {}\n\n        Media {\n')
+    if 'NetworkIndicator {}' not in bar_text:
+        bar_text = bar_text.replace(
+            '        SystemStatus {\n',
+            '        NetworkIndicator {}\n\n'
+            '        BluetoothIndicator {}\n\n'
+            '        SystemStatus {\n'
+        )
     clock_marker = '        Clock {}'
     if clock_marker in bar_text:
         bar_text = bar_text.replace(clock_marker, '')
@@ -130,7 +133,11 @@ def install_hyprshell(root, home, write):
         '\n    }\n\n    Clock {'
     )
     write(bar_path, bar_text)
-    for name in ('KeybindsPopup.qml', 'TvMode.qml', 'TvModeButton.qml', 'Clock.qml'):
+    for name in (
+        'KeybindsPopup.qml', 'TvMode.qml', 'TvModeButton.qml', 'Clock.qml',
+        'SystemStatus.qml', 'Workspaces.qml', 'Audio.qml',
+        'NetworkIndicator.qml', 'BluetoothIndicator.qml',
+    ):
         write(repo / 'quickshell' / name, (root / 'assets/quickshell' / name).read_text())
 
     config_dir = home / '.config/hypr'

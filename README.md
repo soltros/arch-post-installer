@@ -17,7 +17,7 @@ The script updates Arch with `pacman -Syu`, installs the selected profile, appli
 
 `--user-settings` applies user configuration without root. `--shell-only` installs Kitty, Zsh, Starship, fonts, and shell aliases. AUR packages and custom PKGBUILDs are skipped by default; pass `--aur` to opt in. `--no-flatpak` and `--allow-gaps` control other optional installs. `--antigravity-only` installs only the Antigravity CLI.
 
-The first Hyprland login starts xjeffw/Hyprshell from `~/.local/share/hyprshell`; it provides the themed bar, workspaces, media controls, system tray, system status, notifications, and OSDs. The installer removes the upstream Niri-only `AlphaModifier` property so this Hyprland setup works with Arch's `quickshell` package.
+The first Hyprland login starts xjeffw/Hyprshell from `~/.local/share/hyprshell`; it provides the themed bar, dot-based workspace switcher, media controls, system tray, system status, notifications, and OSDs. CPU and memory indicators open `btop`, volume opens `pipemixer`, and the network and Bluetooth indicators open their corresponding Hyprland Settings sections. The installer removes the upstream Niri-only `AlphaModifier` property so this Hyprland setup works with Arch's `quickshell` package.
 
 Thunar supports SMB browsing through GVfs; use a location such as `smb://server/share`. The profile also installs the GVfs NFS backend and `nfs-utils` for NFS client mounts. For NFS mounts, configure the mount in `/etc/fstab` or use `mount.nfs`.
 
